@@ -44,7 +44,7 @@ jobs:
           echo "DEER_FLOW_HOME=$runtime" >> "$GITHUB_ENV"
           cat > /tmp/df-compose <<'SH'
           #!/bin/bash
-          exec docker compose -f docker/docker-compose.yaml -f docker/docker-compose.dood.yaml -f .github/verification/compose-fixture.yml "$@"
+          exec docker compose --env-file .env -f docker/docker-compose.yaml -f docker/docker-compose.dood.yaml -f .github/verification/compose-fixture.yml "$@"
           SH
           chmod +x /tmp/df-compose
           /tmp/df-compose config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); s=c["services"]; assert all(k in s for k in ["frontend","gateway","nginx","redis","fixture-model"]); assert s["gateway"]["environment"]["DEER_FLOW_TOOL_OUTPUT_OWNER_UID"]=="1000"; print("Rendered production Compose + DooD owner UID=1000")'
