@@ -62,7 +62,7 @@ def run(marker):
     assert status==200 and "event: end" in stream and expected in stream, (marker,stream[-4000:])
     print("SSE",marker,"completed with",expected,flush=True)
 def locate():
-    files=[p for p in HOME.rglob("*.txt") if p.parent.name==".tool-results"]
+    files=[p for p in HOME.rglob("*") if p.is_file() and p.parent.name==".tool-results"]
     assert len(files)==1, files
     return files[0]
 def validate(path):
