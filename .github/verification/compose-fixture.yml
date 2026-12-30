@@ -1,0 +1,8 @@
+services:
+  fixture-model:
+    image: python:3.12-alpine
+    command: ["python", "/fixture/model.py"]
+    volumes:
+      - ../.github/verification/compose-model.py:/fixture/model.py:ro
+    networks:
+      - deer-flow

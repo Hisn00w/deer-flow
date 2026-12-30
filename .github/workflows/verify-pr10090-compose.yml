@@ -1,0 +1,76 @@
+name: PR 10090 production Compose integration
+on:
+  push:
+    branches: ["test/gateway-compose-10090"]
+permissions:
+  contents: read
+jobs:
+  full-compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: df10090-smoke
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 10
+      - name: Verify exact PR production tree
+        run: |
+          git merge-base --is-ancestor dc1bebd4557526010c0bb93c28a32740ac60a560 HEAD
+          git diff --exit-code dc1bebd4557526010c0bb93c28a32740ac60a560 HEAD -- backend frontend docker docs
+          sudo id
+          docker version
+          docker compose version
+          df -h /
+      - name: Prepare isolated runtime and fixture configuration
+        shell: bash
+        run: |
+          runtime="$RUNNER_TEMP/df10090-runtime"
+          mkdir -p "$runtime/fixture-skills/public" "$runtime/fixture-skills/custom"
+          cp .github/verification/compose-config.yaml "$runtime/config.yaml"
+          printf '{"mcpServers":{},"skills":{}}\n' > "$runtime/extensions_config.json"
+          {
+            echo "DEER_FLOW_HOME=$runtime"
+            echo "DEER_FLOW_CONFIG_PATH=$runtime/config.yaml"
+            echo "DEER_FLOW_EXTENSIONS_CONFIG_PATH=$runtime/extensions_config.json"
+            echo "DEER_FLOW_ROOT=$GITHUB_WORKSPACE"
+            echo "DEER_FLOW_REPO_ROOT=$GITHUB_WORKSPACE"
+            echo "PORT=2026"
+            echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "DEER_FLOW_INTERNAL_AUTH_TOKEN=$(openssl rand -hex 32)"
+            echo "AUTH_JWT_SECRET=$(openssl rand -hex 32)"
+          } > .env
+          echo "DEER_FLOW_HOME=$runtime" >> "$GITHUB_ENV"
+          cat > /tmp/df-compose <<'SH'
+          #!/bin/bash
+          exec docker compose -f docker/docker-compose.yaml -f docker/docker-compose.dood.yaml -f .github/verification/compose-fixture.yml "$@"
+          SH
+          chmod +x /tmp/df-compose
+          /tmp/df-compose config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); s=c["services"]; assert all(k in s for k in ["frontend","gateway","nginx","redis","fixture-model"]); assert s["gateway"]["environment"]["DEER_FLOW_TOOL_OUTPUT_OWNER_UID"]=="1000"; print("Rendered production Compose + DooD owner UID=1000")'
+      - name: Build real production frontend and gateway images
+        run: |
+          /tmp/df-compose build frontend gateway
+          docker builder prune -af
+          df -h /
+      - name: Pull upstream AIO 1.11.0 and start full production stack
+        run: |
+          timeout 480s docker pull ghcr.io/agent-infra/sandbox:1.11.0
+          /tmp/df-compose up -d --wait --wait-timeout 240 nginx frontend gateway redis fixture-model
+          /tmp/df-compose ps
+          test "$(/tmp/df-compose exec -T gateway id -u | tr -d '\r')" = 0
+          test "$(/tmp/df-compose exec -T gateway printenv DEER_FLOW_TOOL_OUTPUT_OWNER_UID | tr -d '\r')" = 1000
+          test "$(/tmp/df-compose exec -T redis redis-cli PING | tr -d '\r')" = PONG
+      - name: Real Nginx and Gateway API to AIO tools and Blob restoration
+        run: |
+          sudo python3 .github/verification/compose-drive.py "$DEER_FLOW_HOME"
+      - name: Diagnostics and teardown
+        if: always()
+        run: |
+          if [ -x /tmp/df-compose ]; then
+            /tmp/df-compose ps || true
+            /tmp/df-compose logs --no-color --tail 120 gateway frontend nginx redis fixture-model || true
+            docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
+            /tmp/df-compose down -v --remove-orphans || true
+          fi
+          df -h /

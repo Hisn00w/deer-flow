@@ -1,0 +1,45 @@
+log_level: info
+models:
+  - name: fixture
+    display_name: Compose Fixture
+    use: langchain_openai:ChatOpenAI
+    model: fixture
+    api_key: local-fixture-not-a-real-secret
+    base_url: http://fixture-model:8111/v1
+    supports_thinking: false
+sandbox:
+  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  image: ghcr.io/agent-infra/sandbox:1.11.0
+  replicas: 1
+  bash_output_max_chars: 40000
+  read_file_output_max_chars: 50000
+skills:
+  path: /app/backend/.deer-flow/fixture-skills
+  container_path: /mnt/skills
+tool_groups:
+  - name: bash
+  - name: file:read
+tools:
+  - name: bash
+    group: bash
+    use: deerflow.sandbox.tools:bash_tool
+  - name: read_file
+    group: file:read
+    use: deerflow.sandbox.tools:read_file_tool
+memory:
+  enabled: false
+  injection_enabled: false
+summarization:
+  enabled: false
+hitl_approval:
+  enabled: false
+tool_output:
+  enabled: true
+  externalize_min_chars: 12000
+blob_storage:
+  enabled: true
+  backend: local_fs
+database:
+  backend: sqlite
+agents_api:
+  enabled: true
