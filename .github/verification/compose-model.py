@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROWS = [f"DF_PAYLOAD_ROW_{i:03d}|" + "z" * 70 for i in range(180)]
 BEGIN, END = "DF_PAYLOAD_BEGIN", "DF_PAYLOAD_END"
 PAYLOAD = "\n".join([BEGIN, *ROWS, END])
-COMMAND = "python -c " + __import__("shlex").quote("print(" + repr(PAYLOAD) + ")")
+COMMAND = "python -c " + __import__("shlex").quote("print('DF_PAYLOAD_BEGIN'); [print(f'DF_PAYLOAD_ROW_{i:03d}|'+'z'*70) for i in range(180)]; print('DF_PAYLOAD_END')")
 PATH = re.compile(r"(/mnt/user-data/outputs/\.tool-results/[a-zA-Z0-9_.-]+\.txt)")
 def text(message):
     content = message.get("content")
