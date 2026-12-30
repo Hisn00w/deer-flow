@@ -1,0 +1,45 @@
+name: PR 10090 real cross-UID verification
+on:
+  push:
+    branches: ["test/aio-cross-uid-10090"]
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact tested production tree
+        run: |
+          test "$(git rev-parse HEAD^)" = dc1bebd4557526010c0bb93c28a32740ac60a560
+          git diff --name-only HEAD^ HEAD
+          sudo id
+          docker version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.1"
+          enable-cache: false
+      - name: Install dependencies
+        working-directory: backend
+        run: uv sync --locked --group dev
+      - name: Existing Linux root regression test
+        working-directory: backend
+        run: |
+          sudo env PYTHONPATH=. .venv/bin/python -m pytest -q -rs tests/test_tool_output_restore_permissions.py::test_mapped_reader_can_read_new_and_blob_restored_output --junitxml=/tmp/cross-uid-root.xml
+          python -c 'import xml.etree.ElementTree as E; r=E.parse("/tmp/cross-uid-root.xml").getroot(); s=r.find("testsuite"); assert s.attrib["tests"]=="1" and s.attrib["skipped"]=="0" and s.attrib["failures"]=="0" and s.attrib["errors"]=="0", s.attrib'
+      - name: Docker bind mount cross-UID access
+        working-directory: backend
+        run: |
+          docker pull alpine:3.20
+          sudo env PYTHONPATH=. .venv/bin/python ../.github/verification/pr10090.py docker
+      - name: Real AIO 1.11.0 file API
+        working-directory: backend
+        run: |
+          timeout 240s docker pull enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:1.11.0
+          sudo env PYTHONPATH=. timeout 150s .venv/bin/python ../.github/verification/pr10090.py aio
