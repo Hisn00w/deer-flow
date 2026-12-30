@@ -15,7 +15,7 @@ from deerflow.storage.backends.local_fs import LocalFsBlobStore
 
 assert os.geteuid() == 0, "must run as real root"
 os.umask(0o022)
-IMAGE = "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:1.11.0"
+IMAGE = "ghcr.io/agent-infra/sandbox:1.11.0"
 CONTENT = "cross-UID synthetic tool output\n" * 1000
 DATA = CONTENT.encode()
 ENV = "DEER_FLOW_TOOL_OUTPUT_OWNER_UID"

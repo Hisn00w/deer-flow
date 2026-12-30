@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 4
+          fetch-depth: 10
       - name: Verify exact tested production tree
         run: |
           git merge-base --is-ancestor dc1bebd4557526010c0bb93c28a32740ac60a560 HEAD
@@ -44,5 +44,5 @@ jobs:
       - name: Real AIO 1.11.0 file API
         working-directory: backend
         run: |
-          timeout 240s docker pull enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:1.11.0
+          timeout 420s docker pull ghcr.io/agent-infra/sandbox:1.11.0
           sudo env PYTHONPATH=. timeout 150s .venv/bin/python ../.github/verification/pr10090.py aio
